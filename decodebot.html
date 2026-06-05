@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>DecodeBot — DecodeLabs First Project</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #090c10;
+      --panel:    #0d1117;
+      --border:   #1f6feb;
+      --accent:   #39d353;
+      --accent2:  #58a6ff;
+      --warn:     #f0a84e;
+      --red:      #ff5555;
+      --text:     #c9d1d9;
+      --muted:    #484f58;
+      --user-bg:  #161b22;
+      --bot-bg:   #0d1117;
+      --font-mono: 'Share Tech Mono', monospace;
+      --font-head: 'Orbitron', sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      overflow: hidden;
+    }
+
+    /* --- scanline overlay --- */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,.18) 2px,
+        rgba(0,0,0,.18) 4px
+      );
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* ===== LAYOUT ===== */
+    .shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      max-width: 860px;
+      margin: 0 auto;
+      border-left: 1px solid #1a2233;
+      border-right: 1px solid #1a2233;
+    }
+
+    /* ===== HEADER ===== */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+      position: relative;
+      overflow: hidden;
+    }
+    header::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--border), var(--accent2));
+      animation: scanH 3s linear infinite;
+    }
+    @keyframes scanH {
+      0%   { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .logo-ring {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+      animation: pulse-ring 2.4s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+    @keyframes pulse-ring {
+      0%,100% { box-shadow: 0 0 6px var(--accent), 0 0 14px var(--accent); }
+      50%      { box-shadow: 0 0 2px var(--accent); }
+    }
+    .logo-ring svg { width: 22px; height: 22px; }
+
+    .header-text h1 {
+      font-family: var(--font-head);
+      font-size: 1.1rem;
+      letter-spacing: .12em;
+      color: var(--accent2);
+      text-transform: uppercase;
+    }
+    .header-text p {
+      font-size: .68rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .status-badge {
+      margin-left: auto;
+      font-size: .65rem;
+      background: rgba(57,211,83,.1);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 20px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .status-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: blink 1.2s ease-in-out infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* ===== QUICK COMMANDS BAR ===== */
+    .quick-bar {
+      display: flex;
+      gap: 8px;
+      padding: 10px 22px;
+      background: #0a0e14;
+      border-bottom: 1px solid #1a2233;
+      flex-wrap: wrap;
+    }
+    .quick-bar span {
+      font-size: .62rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      margin-right: 4px;
+    }
+    .chip {
+      font-family: var(--font-mono);
+      font-size: .65rem;
+      padding: 4px 10px;
+      border-radius: 4px;
+      border: 1px solid #2a3544;
+      background: #111820;
+      color: var(--accent2);
+      cursor: pointer;
+      transition: all .18s;
+    }
+    .chip:hover {
+      border-color: var(--accent2);
+      background: rgba(88,166,255,.1);
+      color: #fff;
+    }
+
+    /* ===== CHAT LOG ===== */
+    #chatLog {
+      flex: 1;
+      overflow-y: auto;
+      padding: 22px 22px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+    }
+    #chatLog::-webkit-scrollbar { width: 4px; }
+    #chatLog::-webkit-scrollbar-thumb { background: #2a3544; border-radius: 4px; }
+
+    .msg-wrap {
+      display: flex;
+      gap: 10px;
+      animation: slideUp .22s ease;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .msg-wrap.user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 30px; height: 30px;
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .7rem;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .avatar.bot { background: rgba(88,166,255,.12); border: 1px solid #1f6feb; color: var(--accent2); }
+    .avatar.usr { background: rgba(57,211,83,.12);  border: 1px solid var(--accent); color: var(--accent); }
+
+    .bubble {
+      max-width: 72%;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: .82rem;
+      line-height: 1.6;
+      position: relative;
+    }
+    .bubble.bot {
+      background: var(--bot-bg);
+      border: 1px solid #1f3557;
+      color: var(--text);
+      border-top-left-radius: 2px;
+    }
+    .bubble.usr {
+      background: var(--user-bg);
+      border: 1px solid #2a3d28;
+      color: #d0f0c0;
+      border-top-right-radius: 2px;
+      text-align: right;
+    }
+    .bubble .ts {
+      display: block;
+      font-size: .58rem;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+    .bubble.usr .ts { text-align: right; }
+
+    /* typing indicator */
+    .typing-wrap { display: flex; gap: 10px; align-items: center; }
+    .typing-bubble {
+      background: var(--bot-bg);
+      border: 1px solid #1f3557;
+      border-radius: 8px;
+      border-top-left-radius: 2px;
+      padding: 10px 16px;
+      display: flex; gap: 5px; align-items: center;
+    }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent2); }
+    .dot:nth-child(1) { animation: bounce .9s ease-in-out infinite 0s; }
+    .dot:nth-child(2) { animation: bounce .9s ease-in-out infinite .15s; }
+    .dot:nth-child(3) { animation: bounce .9s ease-in-out infinite .3s; }
+    @keyframes bounce { 0%,80%,100% { transform: translateY(0); } 40% { transform: translateY(-6px); } }
+
+    /* ===== INPUT AREA ===== */
+    .input-area {
+      padding: 14px 22px 18px;
+      background: var(--panel);
+      border-top: 1px solid #1a2233;
+    }
+    .input-row {
+      display: flex;
+      gap: 10px;
+      background: #0a0e14;
+      border: 1px solid #2a3544;
+      border-radius: 8px;
+      padding: 4px 4px 4px 14px;
+      transition: border-color .2s;
+    }
+    .input-row:focus-within { border-color: var(--border); }
+
+    #userInput {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-family: var(--font-mono);
+      font-size: .83rem;
+      color: #e6edf3;
+      padding: 8px 0;
+    }
+    #userInput::placeholder { color: #3a4452; }
+
+    #sendBtn {
+      background: var(--border);
+      border: none;
+      color: #fff;
+      font-family: var(--font-head);
+      font-size: .7rem;
+      letter-spacing: .08em;
+      padding: 8px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background .18s, transform .12s;
+    }
+    #sendBtn:hover  { background: #388bfd; }
+    #sendBtn:active { transform: scale(.96); }
+
+    .hint-bar {
+      margin-top: 8px;
+      font-size: .6rem;
+      color: var(--muted);
+      text-align: center;
+    }
+    .hint-bar kbd {
+      background: #1a2233;
+      border: 1px solid #2a3544;
+      padding: 1px 5px;
+      border-radius: 3px;
+      color: var(--accent2);
+    }
+
+    /* ===== WELCOME CARD ===== */
+    .welcome-card {
+      background: linear-gradient(135deg, #0d1117 0%, #111820 100%);
+      border: 1px solid #1f3557;
+      border-radius: 10px;
+      padding: 20px 22px;
+      font-size: .78rem;
+      line-height: 1.8;
+    }
+    .welcome-card h2 {
+      font-family: var(--font-head);
+      font-size: .85rem;
+      color: var(--accent2);
+      margin-bottom: 10px;
+      letter-spacing: .1em;
+    }
+    .welcome-card ul {
+      list-style: none;
+      padding: 0;
+    }
+    .welcome-card ul li::before { content: '▸ '; color: var(--accent); }
+    .welcome-card .tag {
+      display: inline-block;
+      margin-top: 10px;
+      font-size: .62rem;
+      color: var(--warn);
+      background: rgba(240,168,78,.08);
+      border: 1px solid var(--warn);
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+
+    /* scrollbar Firefox */
+    #chatLog { scrollbar-width: thin; scrollbar-color: #2a3544 transparent; }
+  </style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-ring">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#39d353" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/>
+      </svg>
+    </div>
+    <div class="header-text">
+      <h1>DecodeBot v1.0</h1>
+      <p>DecodeLabs · Rule-Based AI Chatbot · Project #001</p>
+    </div>
+    <div class="status-badge"><div class="status-dot"></div>ONLINE</div>
+  </header>
+
+  <!-- QUICK COMMANDS -->
+  <div class="quick-bar">
+    <span>TRY:</span>
+    <div class="chip" onclick="quickSend('hello')">hello</div>
+    <div class="chip" onclick="quickSend('who are you')">who are you</div>
+    <div class="chip" onclick="quickSend('help')">help</div>
+    <div class="chip" onclick="quickSend('what can you do')">what can you do</div>
+    <div class="chip" onclick="quickSend('tell me a joke')">tell me a joke</div>
+    <div class="chip" onclick="quickSend('what time is it')">what time is it</div>
+    <div class="chip" onclick="quickSend('bye')">bye</div>
+  </div>
+
+  <!-- CHAT LOG -->
+  <div id="chatLog">
+    <div class="msg-wrap">
+      <div class="avatar bot">🤖</div>
+      <div class="bubble bot">
+        <div class="welcome-card">
+          <h2>⚡ DECODEBOT INITIALIZED</h2>
+          Welcome to <strong>DecodeLabs' first chatbot project!</strong><br>
+          I'm a rule-based AI — I respond to specific commands using <em>if-else logic</em>.<br><br>
+          <ul>
+            <li>Greetings: <code>hello</code>, <code>hi</code>, <code>hey</code></li>
+            <li>Identity: <code>who are you</code>, <code>your name</code></li>
+            <li>Capabilities: <code>what can you do</code>, <code>help</code></li>
+            <li>Info: <code>time</code>, <code>date</code>, <code>joke</code></li>
+            <li>Mood: <code>how are you</code></li>
+            <li>Exit: <code>bye</code>, <code>quit</code>, <code>exit</code></li>
+          </ul>
+          <span class="tag">⚙ POWERED BY IF-ELSE CONTROL FLOW</span>
+        </div>
+        <span class="ts">System — just now</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- INPUT AREA -->
+  <div class="input-area">
+    <div class="input-row">
+      <input type="text" id="userInput" placeholder="Type a command or message..." autocomplete="off"/>
+      <button id="sendBtn" onclick="handleSend()">SEND</button>
+    </div>
+    <p class="hint-bar">Press <kbd>Enter</kbd> to send &nbsp;·&nbsp; Type <kbd>help</kbd> to see all commands</p>
+  </div>
+</div>
+
+<script>
+  // ================================================================
+  //  DECODEBOT — Rule-Based Chatbot Engine
+  //  DecodeLabs · Project #001
+  //  Core Concepts: if-else logic, control flow, continuous loop
+  // ================================================================
+
+  const BOT_NAME   = "DecodeBot";
+  const BOT_AUTHOR = "DecodeLabs";
+
+  // ── Jokes bank ──────────────────────────────────────────────────
+  const JOKES = [
+    "Why do programmers prefer dark mode? Because light attracts bugs! 🐛",
+    "Why did the developer go broke? Because they used up all their cache! 💸",
+    "How do you comfort a JavaScript bug? You console it. 😅",
+    "Why do Python programmers wear glasses? Because they can't C! 🐍",
+    "I told a UDP joke once. I don't care if you got it or not.",
+    "There are 10 types of people — those who understand binary, and those who don't.",
+    "A SQL query walks into a bar, walks up to two tables and asks: 'Can I join you?'"
+  ];
+
+  let jokeIndex = 0;
+
+  // ── Timestamp helper ────────────────────────────────────────────
+  function now() {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // ================================================================
+  //  RULE ENGINE  ← The core if-else logic
+  //  Each rule: { test: fn(input) => bool, reply: string | fn }
+  // ================================================================
+  const RULES = [
+
+    // ── Greetings ──────────────────────────────────────────────
+    {
+      test: i => /\b(hello|hi|hey|howdy|hiya|greetings|sup|yo)\b/i.test(i),
+      reply: () => {
+        const picks = [
+          `Hello there, human! 👋 Welcome to ${BOT_AUTHOR}. How can I help you today?`,
+          `Hey! Great to see you here at ${BOT_AUTHOR}. What's on your mind?`,
+          `Hi! I'm ${BOT_NAME}, ${BOT_AUTHOR}'s very first chatbot. Ask me anything!`
+        ];
+        return picks[Math.floor(Math.random() * picks.length)];
+      }
+    },
+
+    // ── Identity ───────────────────────────────────────────────
+    {
+      test: i => /\b(who are you|your name|what are you|tell me about yourself|introduce)\b/i.test(i),
+      reply: `I'm ${BOT_NAME} — a rule-based chatbot built by ${BOT_AUTHOR} as Project #001. 🤖\n\nI work using if-else logic: your input is matched against predefined rules, and I return the best response. Simple, but powerful!`
+    },
+
+    // ── How are you ────────────────────────────────────────────
+    {
+      test: i => /\b(how are you|how do you feel|you okay|you good|what's up|how's it going)\b/i.test(i),
+      reply: `I'm running at 100% efficiency! ⚡ All circuits nominal. Thanks for asking — that's very human of you. 😄`
+    },
+
+    // ── Help / Commands list ───────────────────────────────────
+    {
+      test: i => /\b(help|commands|what can you do|capabilities|options|menu)\b/i.test(i),
+      reply: `📋 Here's what I understand:\n\n▸ Greetings → hello, hi, hey\n▸ Identity  → who are you, your name\n▸ Mood      → how are you\n▸ Joke      → tell me a joke, joke\n▸ Time      → what time is it, time\n▸ Date      → what's the date, date\n▸ Calc      → calculate [expr] (e.g. calculate 5 * 8)\n▸ Repeat    → repeat [text]\n▸ Exit      → bye, quit, exit\n\nI'm rule-based, so I match keywords using if-else logic!`
+    },
+
+    // ── Jokes ──────────────────────────────────────────────────
+    {
+      test: i => /\b(joke|funny|laugh|humor|make me laugh|tell me a joke)\b/i.test(i),
+      reply: () => {
+        const joke = JOKES[jokeIndex % JOKES.length];
+        jokeIndex++;
+        return `😂 ${joke}`;
+      }
+    },
+
+    // ── Time ───────────────────────────────────────────────────
+    {
+      test: i => /\b(time|clock|what time)\b/i.test(i),
+      reply: () => `🕐 Current time: ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
+    },
+
+    // ── Date ───────────────────────────────────────────────────
+    {
+      test: i => /\b(date|today|day|what day)\b/i.test(i),
+      reply: () => `📅 Today is: ${new Date().toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' })}`
+    },
+
+    // ── Calculator ─────────────────────────────────────────────
+    {
+      test: i => /\b(calculate|compute|calc|math|solve|what is)\s+[\d\s\+\-\*\/\.\(\)]+/i.test(i),
+      reply: i => {
+        const match = i.match(/([\d\s\+\-\*\/\.\(\)]+)$/);
+        if (match) {
+          try {
+            // Safe eval: only allow numbers and operators
+            const expr = match[1].trim().replace(/[^0-9\+\-\*\/\.\(\)\s]/g, '');
+            const result = Function('"use strict"; return (' + expr + ')')();
+            if (isNaN(result) || !isFinite(result)) return '⚠ That doesn\'t compute. Try: calculate 12 * 8';
+            return `🔢 Result: ${expr.trim()} = ${result}`;
+          } catch (e) {
+            return '⚠ Couldn\'t evaluate that expression. Try: calculate 5 + 3 * 2';
+          }
+        }
+        return '⚠ Please provide a valid math expression. Example: calculate 12 / 4';
+      }
+    },
+
+    // ── Repeat ─────────────────────────────────────────────────
+    {
+      test: i => /^repeat\s+.+/i.test(i),
+      reply: i => {
+        const text = i.replace(/^repeat\s+/i, '').trim();
+        return `🔁 Echo: "${text}"`;
+      }
+    },
+
+    // ── Goodbye / Exit ─────────────────────────────────────────
+    {
+      test: i => /\b(bye|goodbye|quit|exit|see you|later|cya|farewell)\b/i.test(i),
+      reply: () => {
+        setTimeout(() => {
+          appendBotMessage(`🔌 Session terminated. ${BOT_AUTHOR} Bot has gone offline.\n\nThank you for testing Project #001! Come back anytime. 🚀`);
+        }, 800);
+        return `👋 Goodbye! It was great chatting with you.\nClosing session...`;
+      }
+    },
+
+    // ── Creator / Made by ──────────────────────────────────────
+    {
+      test: i => /\b(who made you|creator|developer|built|created|made)\b/i.test(i),
+      reply: `I was built by ${BOT_AUTHOR} as their very first AI project! 🎉\n\nThis bot demonstrates core programming concepts:\n▸ If-else control flow\n▸ Pattern matching\n▸ Continuous loop (event-driven)\n▸ Decision making logic`
+    },
+
+    // ── Thanks ─────────────────────────────────────────────────
+    {
+      test: i => /\b(thanks|thank you|thx|ty|appreciate)\b/i.test(i),
+      reply: `You're welcome! 😊 That's what I'm here for. Type 'help' if you need anything else.`
+    },
+
+  ];
+
+  // ── Default fallback ──────────────────────────────────────────
+  const FALLBACKS = [
+    `🤔 Hmm, I don't recognize that command. Type 'help' to see what I understand.`,
+    `⚠ No rule matched for that input. Try 'help' for a list of commands.`,
+    `🔍 I'm rule-based, so I only respond to specific inputs. Type 'help' to explore!`
+  ];
+  let fallbackIdx = 0;
+
+  // ================================================================
+  //  CHATBOT BRAIN — Main decision function
+  // ================================================================
+  function getResponse(input) {
+    const clean = input.trim().toLowerCase();
+    if (!clean) return null;
+
+    // Iterate rules — if-else logic
+    for (let i = 0; i < RULES.length; i++) {
+      const rule = RULES[i];
+      if (rule.test(clean)) {
+        // Reply can be string or function
+        const reply = typeof rule.reply === 'function' ? rule.reply(clean) : rule.reply;
+        return reply;
+      }
+    }
+
+    // No rule matched → fallback
+    return FALLBACKS[fallbackIdx++ % FALLBACKS.length];
+  }
+
+  // ================================================================
+  //  UI RENDERING
+  // ================================================================
+  const log       = document.getElementById('chatLog');
+  const inputEl   = document.getElementById('userInput');
+
+  function appendUserMessage(text) {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-wrap user';
+    wrap.innerHTML = `
+      <div class="avatar usr">👤</div>
+      <div class="bubble usr">${escHtml(text)}<span class="ts">${now()}</span></div>
+    `;
+    log.appendChild(wrap);
+    scrollBottom();
+  }
+
+  function appendBotMessage(text) {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-wrap';
+    wrap.innerHTML = `
+      <div class="avatar bot">🤖</div>
+      <div class="bubble bot">${escHtml(text).replace(/\n/g, '<br>')}<span class="ts">${BOT_NAME} — ${now()}</span></div>
+    `;
+    log.appendChild(wrap);
+    scrollBottom();
+  }
+
+  function showTyping() {
+    const wrap = document.createElement('div');
+    wrap.className = 'typing-wrap';
+    wrap.id = 'typingIndicator';
+    wrap.innerHTML = `
+      <div class="avatar bot">🤖</div>
+      <div class="typing-bubble">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+    `;
+    log.appendChild(wrap);
+    scrollBottom();
+  }
+
+  function hideTyping() {
+    const el = document.getElementById('typingIndicator');
+    if (el) el.remove();
+  }
+
+  function scrollBottom() {
+    requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // ================================================================
+  //  MAIN LOOP (event-driven continuous loop)
+  // ================================================================
+  async function handleSend() {
+    const text = inputEl.value.trim();
+    if (!text) return;
+
+    inputEl.value = '';
+    appendUserMessage(text);
+
+    // Simulate thinking delay
+    showTyping();
+    await delay(380 + Math.random() * 320);
+    hideTyping();
+
+    const response = getResponse(text);
+    if (response) appendBotMessage(response);
+  }
+
+  function quickSend(text) {
+    inputEl.value = text;
+    handleSend();
+  }
+
+  function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  // Enter key listener — continuous loop
+  inputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter') handleSend();
+  });
+
+  // Auto-focus
+  inputEl.focus();
+</script>
+</body>
+</html>
